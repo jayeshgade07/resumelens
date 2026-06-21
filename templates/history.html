@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}History — ResumeLens{% endblock %}
+
+{% block content %}
+<div class="history-page">
+  <h1 class="page-title">Analysis History</h1>
+  <p class="page-sub">All resume vs JD analyses — track improvement over time</p>
+
+  {% if analyses %}
+  <div class="history-table-wrap">
+    <table class="history-table">
+      <thead>
+        <tr>
+          <th>Resume</th>
+          <th>Job Description</th>
+          <th>Match</th>
+          <th>Skills</th>
+          <th>Experience</th>
+          <th>Missing KW</th>
+          <th>Date</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in analyses %}
+        <tr>
+          <td class="td-filename">📄 {{ a.resume_filename }}</td>
+          <td class="td-jd">{{ a.jd_snippet[:60] }}...</td>
+          <td>
+            <span class="score-pill {% if a.overall_match_score >= 70 %}score-high{% elif a.overall_match_score >= 40 %}score-mid{% else %}score-low{% endif %}">
+              {{ a.overall_match_score }}%
+            </span>
+          </td>
+          <td>{{ a.score_skills }}</td>
+          <td>{{ a.score_experience }}</td>
+          <td class="score-low">{{ a.missing_keywords | length }}</td>
+          <td class="td-date">{{ a.created_at.strftime('%b %d, %Y') }}</td>
+          <td><a href="{{ url_for('main.report', slug=a.slug) }}" class="view-link">View →</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">📭</div>
+    <p>No analyses yet. <a href="{{ url_for('main.index') }}">Analyze a resume →</a></p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

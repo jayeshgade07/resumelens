@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}ResumeLens — AI Resume vs JD Matcher{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-content">
+    <div class="hero-badge">TF-IDF · NumPy · AI-Powered</div>
+    <h1>Match your resume<br><span class="accent">to any job description</span></h1>
+    <p class="hero-sub">
+      Upload your resume PDF and paste a job description. ResumeLens computes a TF-IDF keyword
+      match score, identifies missing skills, scores each section, and gives AI-powered
+      rewrite suggestions — in seconds.
+    </p>
+
+    <form action="{{ url_for('main.analyze') }}" method="POST" enctype="multipart/form-data" class="upload-form">
+      {% if error %}
+      <div class="error-banner">⚠️ {{ error }}</div>
+      {% endif %}
+
+      <div class="form-group">
+        <label class="form-label">Resume PDF</label>
+        <div class="file-drop" id="fileDrop">
+          <input type="file" name="resume" id="resumeFile" accept=".pdf" required class="file-input" />
+          <div class="file-drop-content" id="fileDropContent">
+            <span class="file-icon">📄</span>
+            <span class="file-text">Click to upload or drag & drop</span>
+            <span class="file-hint">PDF only · max 5MB</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Job Description</label>
+        <textarea
+          name="jd_text"
+          class="jd-textarea"
+          placeholder="Paste the full job description here..."
+          rows="8"
+          required
+          minlength="50"
+        ></textarea>
+      </div>
+
+      <button type="submit" class="submit-btn">
+        Analyze Match ⚡
+      </button>
+    </form>
+  </div>
+
+  <div class="hero-visual">
+    <div class="preview-card">
+      <div class="preview-score-row">
+        <div class="preview-score">78%</div>
+        <div class="preview-label">Match Score</div>
+      </div>
+      <div class="preview-bars">
+        <div class="preview-bar-row">
+          <span>Skills</span>
+          <div class="bar-track"><div class="bar-fill" style="width:85%"></div></div>
+          <span>85</span>
+        </div>
+        <div class="preview-bar-row">
+          <span>Experience</span>
+          <div class="bar-track"><div class="bar-fill" style="width:72%"></div></div>
+          <span>72</span>
+        </div>
+        <div class="preview-bar-row">
+          <span>Projects</span>
+          <div class="bar-track"><div class="bar-fill" style="width:90%"></div></div>
+          <span>90</span>
+        </div>
+        <div class="preview-bar-row">
+          <span>Education</span>
+          <div class="bar-track"><div class="bar-fill" style="width:60%"></div></div>
+          <span>60</span>
+        </div>
+      </div>
+      <div class="preview-missing">
+        <div class="missing-label">Missing keywords</div>
+        <div class="kw-tags">
+          <span class="kw-tag missing">docker</span>
+          <span class="kw-tag missing">kubernetes</span>
+          <span class="kw-tag missing">microservices</span>
+          <span class="kw-tag matched">python</span>
+          <span class="kw-tag matched">flask</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if recent %}
+<section class="recent-section">
+  <h2 class="section-title">Recent Analyses</h2>
+  <div class="recent-grid">
+    {% for a in recent %}
+    <a href="{{ url_for('main.report', slug=a.slug) }}" class="recent-card">
+      <div class="recent-icon">📄</div>
+      <div class="recent-info">
+        <div class="recent-name">{{ a.resume_filename }}</div>
+        <div class="recent-meta">{{ a.jd_snippet[:60] }}...</div>
+      </div>
+      <div class="recent-score {% if a.overall_match_score >= 70 %}score-high{% elif a.overall_match_score >= 40 %}score-mid{% else %}score-low{% endif %}">
+        {{ a.overall_match_score }}%
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="features-section">
+  <h2 class="section-title">How ResumeLens works</h2>
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feat-icon">📐</div>
+      <h3>TF-IDF Algorithm</h3>
+      <p>NumPy computes Term Frequency–Inverse Document Frequency vectors for both documents and measures cosine similarity — the same technique used in search engines.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">🗂️</div>
+      <h3>Section detection</h3>
+      <p>Regex-based parser identifies Skills, Experience, Projects, and Education sections in your resume for targeted scoring.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">🎯</div>
+      <h3>Keyword gap analysis</h3>
+      <p>Shows exactly which high-weight JD keywords are missing from your resume — so you know what to add before applying.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">🤖</div>
+      <h3>AI section feedback</h3>
+      <p>Groq (Llama-3) reviews each section and writes specific rewrite suggestions with example wording — not generic advice.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">📡</div>
+      <h3>Radar chart</h3>
+      <p>5-axis radar chart showing Skills, Experience, Projects, Education, and Formatting scores — a visual recruiter view.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feat-icon">📥</div>
+      <h3>CSV export</h3>
+      <p>Download the full keyword match/miss table as a CSV. Shows Pandas-style data manipulation to interviewers.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+const dropZone = document.getElementById('fileDrop');
+const fileInput = document.getElementById('resumeFile');
+const dropContent = document.getElementById('fileDropContent');
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) {
+    dropContent.innerHTML = `<span class="file-icon">✅</span><span class="file-text">${fileInput.files[0].name}</span><span class="file-hint">${(fileInput.files[0].size / 1024).toFixed(0)} KB</span>`;
+  }
+});
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type === 'application/pdf') {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    fileInput.files = dt.files;
+    dropContent.innerHTML = `<span class="file-icon">✅</span><span class="file-text">${file.name}</span><span class="file-hint">${(file.size/1024).toFixed(0)} KB</span>`;
+  }
+});
+</script>
+{% endblock %}

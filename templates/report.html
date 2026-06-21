@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}Resume Match Report — ResumeLens{% endblock %}
+
+{% block content %}
+<div class="report-page">
+
+  <!-- Header -->
+  <div class="report-header">
+    <div class="report-header-left">
+      <div class="report-filename">📄 {{ a.resume_filename }}</div>
+      <div class="report-jd-snippet">vs. "{{ a.jd_snippet[:80] }}..."</div>
+      <div class="report-date">Analyzed {{ a.created_at.strftime('%b %d, %Y at %H:%M UTC') }}</div>
+    </div>
+    <div class="match-score-circle {% if a.overall_match_score >= 70 %}score-high{% elif a.overall_match_score >= 40 %}score-mid{% else %}score-low{% endif %}">
+      <div class="score-num">{{ a.overall_match_score }}%</div>
+      <div class="score-label">Match</div>
+    </div>
+  </div>
+
+  <!-- Share bar -->
+  <div class="share-bar">
+    <span class="share-label">🔗 Share this report:</span>
+    <input type="text" class="share-input" id="shareUrl" value="{{ request.url }}" readonly />
+    <button class="share-btn" onclick="copyLink()">Copy</button>
+    <a href="{{ url_for('main.export_csv', slug=a.slug) }}" class="export-btn">⬇ Export CSV</a>
+    <span id="copyMsg" class="copy-msg"></span>
+  </div>
+
+  <!-- AI Summary -->
+  <div class="card summary-card">
+    <div class="card-label">🤖 AI Assessment</div>
+    <p class="summary-text">"{{ a.ai_summary }}"</p>
+  </div>
+
+  <!-- Stats row -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-num {% if a.overall_match_score >= 70 %}score-high{% elif a.overall_match_score >= 40 %}score-mid{% else %}score-low{% endif %}">{{ a.overall_match_score }}%</div>
+      <div class="stat-label">Overall match</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num score-high">{{ a.matched_keywords | length }}</div>
+      <div class="stat-label">Keywords matched</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num score-low">{{ a.missing_keywords | length }}</div>
+      <div class="stat-label">Keywords missing</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">{{ ((a.score_skills + a.score_experience + a.score_education + a.score_projects + a.score_formatting) / 5) | round | int }}</div>
+      <div class="stat-label">Avg section score</div>
+    </div>
+  </div>
+
+  <!-- Radar + Section bars -->
+  <div class="charts-row">
+    <div class="card chart-card">
+      <div class="card-label">📡 Section Radar</div>
+      <div class="radar-wrapper">
+        <canvas id="radarChart" data-scores="[{{ a.score_skills or 0 }}, {{ a.score_experience or 0 }}, {{ a.score_education or 0 }}, {{ a.score_projects or 0 }}, {{ a.score_formatting or 0 }}]"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-label">📊 Section Scores</div>
+      <div class="section-bars">
+        {% set sections = [
+          ('Skills', a.score_skills),
+          ('Experience', a.score_experience),
+          ('Projects', a.score_projects),
+          ('Education', a.score_education),
+          ('Formatting', a.score_formatting)
+        ] %}
+        {% for name, score in sections %}
+        <div class="bar-row">
+          <span class="bar-label">{{ name }}</span>
+          <div class="bar-track">
+            <div class="bar-fill {% if score >= 70 %}bar-high{% elif score >= 40 %}bar-mid{% else %}bar-low{% endif %}"
+                 style="width: {{ score }}%"></div>
+          </div>
+          <span class="bar-score">{{ score }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyword Analysis -->
+  <div class="card">
+    <div class="card-label">🔑 Keyword Analysis</div>
+    <div class="kw-two-col">
+      <div>
+        <div class="kw-section-label matched-label">✅ Matched keywords ({{ a.matched_keywords | length }})</div>
+        <div class="kw-tags">
+          {% for kw in a.matched_keywords %}
+          <span class="kw-tag matched">{{ kw }}</span>
+          {% endfor %}
+          {% if not a.matched_keywords %}<span class="kw-empty">None found</span>{% endif %}
+        </div>
+      </div>
+      <div>
+        <div class="kw-section-label missing-label">❌ Missing keywords ({{ a.missing_keywords | length }})</div>
+        <div class="kw-tags">
+          {% for kw in a.missing_keywords %}
+          <span class="kw-tag missing">{{ kw }}</span>
+          {% endfor %}
+          {% if not a.missing_keywords %}<span class="kw-empty">None — great match!</span>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Strengths & Gaps -->
+  <div class="two-col">
+    <div class="card">
+      <div class="card-label">✅ Strengths</div>
+      <ul class="insight-list">
+        {% for s in a.ai_strengths %}
+        <li class="insight-item insight-strength">{{ s }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-label">⚠️ Gaps</div>
+      <ul class="insight-list">
+        {% for g in a.ai_gaps %}
+        <li class="insight-item insight-gap">{{ g }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <!-- Section Feedback -->
+  <div class="card">
+    <div class="card-label">📋 Section-by-Section AI Feedback</div>
+    <div class="section-feedback-grid">
+      {% set feedback = a.ai_section_feedback %}
+      {% for section in ['skills', 'experience', 'projects', 'education'] %}
+      {% if feedback.get(section) %}
+      <div class="section-feedback-card">
+        <div class="sf-title">
+          {% if section == 'skills' %}🛠️{% elif section == 'experience' %}💼{% elif section == 'projects' %}📦{% else %}🎓{% endif %}
+          {{ section | capitalize }}
+        </div>
+        <div class="sf-text">{{ feedback[section] }}</div>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Rewrite Suggestions -->
+  <div class="card">
+    <div class="card-label">✏️ AI Rewrite Suggestions</div>
+    <div class="suggestions-list">
+      {% for i, s in enumerate(a.ai_rewrite_suggestions) %}
+      <div class="suggestion-item">
+        <div class="suggestion-num">{{ i + 1 }}</div>
+        <div class="suggestion-text">{{ s }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="report-footer">
+    <a href="{{ url_for('main.index') }}" class="btn-secondary">← Analyze another resume</a>
+    <a href="{{ url_for('main.export_csv', slug=a.slug) }}" class="btn-secondary">⬇ Download keyword CSV</a>
+  </div>
+</div>
+
+<script>
+const radarCanvas = document.getElementById('radarChart');
+const radarCtx = radarCanvas.getContext('2d');
+const radarScores = JSON.parse(radarCanvas.dataset.scores);
+
+new Chart(radarCtx, {
+  type: 'radar',
+  data: {
+    labels: ['Skills', 'Experience', 'Education', 'Projects', 'Formatting'],
+    datasets: [{
+      label: 'Your Resume',
+      data: radarScores,
+      backgroundColor: 'rgba(99, 102, 241, 0.18)',
+      borderColor: '#818cf8',
+      pointBackgroundColor: '#6366f1',
+      pointHoverBackgroundColor: '#fff',
+      pointRadius: 4,
+      borderWidth: 2.5,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: true,
+    scales: {
+      r: {
+        min: 0,
+        max: 100,
+        ticks: { 
+          stepSize: 25, 
+          font: { size: 10, family: "'Plus Jakarta Sans', sans-serif" },
+          color: '#9ca3af',
+          backdropColor: 'transparent'
+        },
+        pointLabels: { 
+          font: { size: 12, weight: '600', family: "'Plus Jakarta Sans', sans-serif" },
+          color: '#e5e7eb'
+        },
+        grid: { color: 'rgba(255, 255, 255, 0.08)' },
+        angleLines: { color: 'rgba(255, 255, 255, 0.08)' }
+      }
+    },
+    plugins: { legend: { display: false } }
+  }
+});
+
+function copyLink() {
+  navigator.clipboard.writeText(document.getElementById('shareUrl').value);
+  const msg = document.getElementById('copyMsg');
+  msg.textContent = 'Copied!';
+  setTimeout(() => msg.textContent = '', 2000);
+}
+</script>
+{% endblock %}
